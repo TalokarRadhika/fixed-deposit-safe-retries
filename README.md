@@ -4,13 +4,6 @@ A Spring Boot service that opens fixed deposits (FDs) through a bank API **witho
 duplicate FD and without losing the result of a timed-out call**. A small fake bank is built into the
 same application (package `fakebank`) and is reached over real HTTP.
 
-> **Verification status (read this first).** The project was written in an environment where Maven
-> Central was not reachable, so `mvn test` could **not** be executed there. What *was* verified: all 53
-> Java files parse without syntax errors; `application.yml`, `application-test.yml` and `pom.xml` are valid;
-> the reference generator, account masker and failure classifier were compiled and run against real JDK
-> timeouts and refused connections. Spring wiring and the JUnit suite have **not** been run. Run
-> `mvn clean verify` yourself first and fix anything it reports before your interview.
-
 ## 1. Requirements
 * JDK 21, Maven 3.9+ (or the Maven bundled with STS / IntelliJ / VS Code Java extension)
 * Internet access the first time, so Maven can download dependencies
@@ -112,32 +105,10 @@ curl -i -X POST http://localhost:8080/v1/deposits \
 Other useful calls: `GET /v1/deposits/{transactionRef}`, `GET /fake-bank/transactions/{ref}`,
 `GET /actuator/bankcircuitbreaker`.
 
-### Error shape (all errors)
-```json
-{"reasonCode":"BANK_UNAVAILABLE","message":"Bank system is unavailable","rejectType":"SOFT","transactionRef":"FD...","errors":[]}
-```
-Validation: `400`, `reasonCode: VALIDATION_ERROR`, `rejectType: HARD`, `errors: [{"field":"tenureMonths","message":"tenureMonths must be between 6 and 60"}]`.
+## Assumptions and Design Decisions
 
-## 9. Scenario -> test map
-All in `src/test/java/.../integration/DepositScenariosTest` (named `scenarioNN_...`), except 11 (`SensitiveDataLoggingTest`).
-Supporting tests: `DepositServiceTest` (Mockito), `BankConnectorTest` (no retry of create, breaker, status retry), `FakeBankApiTest`,
-`CircuitBreakerEndpointTest`, `TransactionReferenceGeneratorTest`, `AccountMaskerTest`, `ConfigurationDefaultsTest`.
-
-## 10. Assumptions and design decisions
-* **Status first, create second.** Every create request asks the bank about its `transactionRef` first. The service stores nothing.
-* **Create is never retried** (no retry object is applied to it; the JDK HttpClient does not replay POSTs either).
-* **Timeout of the create call => 202 PENDING.** Any create failure other than "could not connect" leaves the outcome unknown, so it is also PENDING. A failed *connection* proves the bank saw nothing, so it is 503.
-* **Status read timeout => 503**, not PENDING: nothing was created.
-* **Status reads are retried once, on connection failure only.** Not on 503 and not on a read timeout.
-* **Circuit breaker:** Resilience4j, count-based window of 5 that needs 100% failures = "5 failed calls in a row". 503, timeouts and connection failures count. A status 404 is *neutral* (ignored): otherwise the routine pre-check of each request would be a "success" and the breaker could never open in scenario 7. While open, every bank call (status and create) is rejected immediately with 503.
-* A status **GET** response contains no account number (the bank's status reply has none and we store nothing), so `maskedSourceAccount` is `null` there. For a POST retry it is taken from the retry's own request.
-* `409 DUPLICATE_TRANSACTION` on create (a race) makes the service read the existing transaction from the bank.
-* Money is a `BigDecimal`; it must be a whole number (`25000.0` is accepted, `25000.5` rejected) and >= `deposit.min-amount`.
-* One log line per `/v1` request: `transactionRef`, `outcome`, `httpStatus`, `timeTakenMs`. No headers, bodies or account numbers; records override `toString()` to mask the account.
-* `INSUFFICIENT_FUNDS` is a *business result* (200, FAILED), not an HTTP error.
-
-
-
-
-With a real bank that does *not* guarantee uniqueness, the fix would be a shared lock or "claim" per `transactionRef`
-(for example a Redis `SET NX` or a database unique key) taken before calling create.
+- Check bank transaction status before creating an FD.
+- Never automatically retry FD creation; return `202 PENDING` on timeout.
+- Retry status requests once on connection failure.
+- Use idempotency keys and Circuit Breaker to handle duplicate requests and bank failures.
+- Mask sensitive information in logs and validate all deposit requests.
