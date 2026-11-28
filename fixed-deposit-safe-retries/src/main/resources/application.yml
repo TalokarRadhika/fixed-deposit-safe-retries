@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: fixed-deposit-safe-retries
+  jackson:
+    deserialization:
+      # Reject 25000.5 for whole-number fields instead of silently truncating it
+      accept-float-as-int: false
+
+server:
+  port: 8083
+
+# ---- Connection to the (fake) bank --------------------------------------------------
+bank:
+  base-url: http://localhost:8083/fake-bank
+  connect-timeout: 1000ms
+  read-timeout: 2000ms            # assignment: 2-second read timeout
+  circuit-breaker:
+    failure-threshold: 5          # consecutive failed bank calls before the breaker opens
+    wait-duration-in-open-state: 30s
+  status-read-retry:
+    max-attempts: 2               # 1 first try + 1 retry. Used for status reads ONLY.
+    wait-duration: 100ms
+
+# ---- Business rules ----------------------------------------------------------------
+deposit:
+  min-amount: 10
+
+# ---- Fake bank behaviour (amount 999 "slow bank") -------------------------------------
+fake-bank:
+  slow-response-delay: 5s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,bankcircuitbreaker
+
+logging:
+  level:
+    root: INFO

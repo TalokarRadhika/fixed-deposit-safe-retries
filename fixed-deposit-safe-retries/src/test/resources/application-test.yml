@@ -1,0 +1,8 @@
+# Test profile: shorter timeouts so tests stay fast but still deterministic.
+# Read timeout (1s) must stay well below the fake bank's slow delay (3s).
+bank:
+  read-timeout: 1000ms
+  status-read-retry:
+    wait-duration: 1ms
+fake-bank:
+  slow-response-delay: 3s
