@@ -85,13 +85,37 @@ com.eightbyte.fixeddeposit
     └── dto
 ```
 
-## API Endpoints
+API Endpoints
 
-| Method | Endpoint                                   | Description |
-| POST   | `/v1/deposits`                             | Create a fixed deposit |
-| GET    | `/v1/deposits/{transactionRef}`            | Get deposit status |
-| GET    | `/fake-bank/transactions/{transactionRef}` | Check bank transaction status |
-| GET    | `/actuator/bankcircuitbreaker`             | Check Circuit Breaker state |
+Method
+
+Endpoint
+
+Description
+
+POST
+
+/v1/deposits
+
+Create a fixed deposit
+
+GET
+
+/v1/deposits/{transactionRef}
+
+Get deposit status
+
+GET
+
+/fake-bank/transactions/{transactionRef}
+
+Check bank transaction status
+
+GET
+
+/actuator/bankcircuitbreaker
+
+Check Circuit Breaker state
 
 ### Create Deposit
 
